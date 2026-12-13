@@ -233,7 +233,3 @@ AI assistance was used for:
 - Preparing the README and organizing project deliverables.
 
 I reviewed, tested, and integrated the suggested changes into the project. I am responsible for understanding the implementation and verifying the application's functionality.
-
-## AI Conversation History
-
-The `prompts/` directory contains the AI conversation history used during project development.
