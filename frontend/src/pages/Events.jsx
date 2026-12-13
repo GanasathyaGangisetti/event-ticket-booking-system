@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getEvents } from "../services/api";
 
 const API_URL = "http://127.0.0.1:8000";
@@ -8,11 +8,20 @@ function Events() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [quantities, setQuantities] = useState({});
   const [bookingMessage, setBookingMessage] = useState("");
   const [bookingError, setBookingError] = useState("");
-  const [bookingId, setBookingId] = useState(null);
+  const [bookingLoading, setBookingLoading] = useState(null);
 
+  // Search and filter states
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [venue, setVenue] = useState("");
+  const [date, setDate] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+
+  // Load events
   useEffect(() => {
     async function loadEvents() {
       try {
@@ -28,6 +37,47 @@ function Events() {
     loadEvents();
   }, []);
 
+  // Get unique event categories
+  const categories = [
+    ...new Set(events.map((event) => event.category)),
+  ];
+
+  // Apply search and filters
+  const filteredEvents = useMemo(() => {
+    return events.filter((event) => {
+      const searchText = search.toLowerCase();
+
+      const matchesSearch =
+        event.name.toLowerCase().includes(searchText) ||
+        event.venue.toLowerCase().includes(searchText) ||
+        event.category.toLowerCase().includes(searchText);
+
+      const matchesCategory =
+        category === "all" || event.category === category;
+
+      const matchesVenue =
+        venue === "" ||
+        event.venue.toLowerCase().includes(venue.toLowerCase());
+
+      const matchesDate =
+        date === "" ||
+        event.event_datetime.startsWith(date);
+
+      const matchesPrice =
+        maxPrice === "" ||
+        event.ticket_price <= Number(maxPrice);
+
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesVenue &&
+        matchesDate &&
+        matchesPrice
+      );
+    });
+  }, [events, search, category, venue, date, maxPrice]);
+
+  // Book tickets
   const handleBooking = async (event) => {
     setBookingMessage("");
     setBookingError("");
@@ -39,10 +89,10 @@ function Events() {
       return;
     }
 
-    const tickets = Number(quantities[event.id] || 1);
+    const tickets = Number(quantities[event.id] ?? 1);
 
     if (!Number.isInteger(tickets) || tickets < 1) {
-      setBookingError("Please enter a valid ticket quantity.");
+      setBookingError("Please enter a valid whole number of tickets.");
       return;
     }
 
@@ -50,6 +100,8 @@ function Events() {
       setBookingError("Not enough seats available.");
       return;
     }
+
+    setBookingLoading(event.id);
 
     try {
       const response = await fetch(
@@ -70,6 +122,7 @@ function Events() {
         if (response.status === 401) {
           localStorage.removeItem("access_token");
         }
+
         throw new Error(
           typeof data.detail === "string"
             ? data.detail
@@ -77,12 +130,10 @@ function Events() {
         );
       }
 
-      setBookingId(data.id);
       setBookingMessage(
         `Booking successful! Booking ID: ${data.id}. Total: ₹${data.total_price}`
       );
 
-      // Refresh event data to show updated seat availability.
       const updatedEvents = await getEvents();
       setEvents(updatedEvents);
 
@@ -92,10 +143,14 @@ function Events() {
       }));
     } catch (err) {
       setBookingError(err.message);
+    } finally {
+      setBookingLoading(null);
     }
   };
 
-  if (loading) return <p className="p-8">Loading events...</p>;
+  if (loading) {
+    return <p className="p-8">Loading events...</p>;
+  }
 
   if (error) {
     return <p className="p-8 text-red-600">{error}</p>;
@@ -111,6 +166,57 @@ function Events() {
         Find and book tickets for upcoming events.
       </p>
 
+      {/* Search and filters */}
+      <div className="bg-white p-5 rounded-xl shadow-md mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <input
+          type="text"
+          placeholder="Search events..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="border rounded-lg p-3"
+        />
+
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="border rounded-lg p-3"
+        >
+          <option value="all">All Categories</option>
+
+          {categories.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+
+        <input
+          type="text"
+          placeholder="Filter by venue"
+          value={venue}
+          onChange={(e) => setVenue(e.target.value)}
+          className="border rounded-lg p-3"
+        />
+
+        <input
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          className="border rounded-lg p-3"
+        />
+
+        {/* Maximum price */}
+        <input
+          type="number"
+          min="0"
+          step="100"
+          placeholder="Maximum price"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(e.target.value)}
+          className="border rounded-lg p-3"
+        />
+      </div>
+
       {bookingMessage && (
         <p className="mb-5 p-3 bg-green-100 text-green-700 rounded-lg">
           {bookingMessage}
@@ -123,11 +229,15 @@ function Events() {
         </p>
       )}
 
-      {events.length === 0 ? (
-        <p>No upcoming events available.</p>
+      <p className="mb-4 text-gray-600">
+        Showing {filteredEvents.length} events
+      </p>
+
+      {filteredEvents.length === 0 ? (
+        <p>No events match your search or filters.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {events.map((event) => (
+          {filteredEvents.map((event) => (
             <div
               key={event.id}
               className="bg-white rounded-xl shadow-md p-6 border"
@@ -158,6 +268,7 @@ function Events() {
                 </span>
               </div>
 
+              {/* Ticket quantity */}
               <label className="block mt-4 text-sm font-medium">
                 Number of tickets
               </label>
@@ -166,23 +277,44 @@ function Events() {
                 type="number"
                 min="1"
                 max={event.available_seats}
-                value={quantities[event.id] || 1}
-                onChange={(e) =>
+                step="1"
+                value={quantities[event.id] ?? 1}
+                onChange={(e) => {
+                  const value = e.target.value;
+
                   setQuantities((previous) => ({
                     ...previous,
-                    [event.id]: e.target.value,
-                  }))
-                }
+                    [event.id]: value,
+                  }));
+                }}
+                onBlur={() => {
+                  const value = Number(quantities[event.id]);
+
+                  setQuantities((previous) => ({
+                    ...previous,
+                    [event.id]:
+                      Number.isInteger(value) &&
+                      value >= 1 &&
+                      value <= event.available_seats
+                        ? value
+                        : 1,
+                  }));
+                }}
                 className="w-full border rounded-lg p-2 mt-1"
                 disabled={event.available_seats <= 0}
               />
 
               <button
                 onClick={() => handleBooking(event)}
-                disabled={event.available_seats <= 0}
+                disabled={
+                  event.available_seats <= 0 ||
+                  bookingLoading === event.id
+                }
                 className="w-full mt-5 bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 disabled:bg-gray-400"
               >
-                Book Tickets
+                {bookingLoading === event.id
+                  ? "Booking..."
+                  : "Book Tickets"}
               </button>
             </div>
           ))}
