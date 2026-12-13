@@ -217,3 +217,23 @@ Application screenshots are available in the `screenshots/` directory.
 ## Author
 
 Developed as a full-stack Event Ticket Booking System project.
+
+
+## My AI Usage
+
+I used ChatGPT as an AI assistance tool during the development of EventHub.
+
+AI assistance was used for:
+- Understanding project requirements and breaking them into development tasks.
+- Discussing backend and frontend architecture.
+- Assistance with FastAPI, React, authentication, and API implementation.
+- Debugging errors and understanding their causes.
+- Designing and writing automated test cases using Pytest.
+- Improving code readability and project documentation.
+- Preparing the README and organizing project deliverables.
+
+I reviewed, tested, and integrated the suggested changes into the project. I am responsible for understanding the implementation and verifying the application's functionality.
+
+## AI Conversation History
+
+The `prompts/` directory contains the AI conversation history used during project development.
